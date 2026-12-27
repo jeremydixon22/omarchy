@@ -51,6 +51,8 @@ source = source.replace('  id: root', `  id: root
   property alias testPoll: connectivityPoll
   property alias testLimitedSettle: limitedSettle
   property alias testApPoll: activeApSignalPoll
+  property alias testActionTimeout: actionTimeout
+  property alias testWifiAction: wifiAction
   property alias testRowsUpdate: wifiRowsUpdate
   property alias testOrderSettle: wifiOrderSettle
   property alias testBarButton: button`)
@@ -130,5 +132,14 @@ grep -q "Home" "$stage/wifi.log" &&
 pass "network rows follow connects, drops, saves and forgets made outside the panel, with the cursor on its network"
 
 stage_panel scan-churn
+: >"$stage/wifi.log"
+cat >"$stage/bin/omarchy-network-wifi" <<'SH'
+#!/bin/bash
+[[ $* == "connect --password-stdin --interface test-wifi -- Net30" ]] || exit 0
+IFS= read -r password && [[ $password == "retry-test" ]] || exit 1
+trap 'sleep 0.4; exit 0' TERM
+echo ready >"$NETWORK_TEST_WIFI_LOG"
+sleep 1
+SH
 run_panel "network scan churn"
 pass "network rows and an open passphrase prompt survive scans that change, add and drop networks"

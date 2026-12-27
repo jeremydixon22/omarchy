@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Networking
 import qs.Commons
 import qs.Commons as Commons
@@ -87,6 +88,13 @@ ShellRoot {
   property int rebuilds: 0
   property real scrolled: 0
   Connections { target: panel; function onWifiNetworksChanged() { test.rebuilds++ } }
+
+  FileView {
+    id: wifiLog
+    path: Quickshell.env("NETWORK_TEST_WIFI_LOG")
+    watchChanges: true
+    onFileChanged: reload()
+  }
 
   property var steps: [
     function() {
@@ -215,6 +223,21 @@ ShellRoot {
       ready = function() { return fieldFor("Net30") && fieldFor("Net30").activeFocus }
     },
     function() {
+      var field = fieldFor("Net30")
+      field.revealed = true
+      field.insert(0, "retry-test")
+      field.accepted()
+      ready = function() { return wifiLog.text().trim() === "ready" }
+    },
+    function() {
+      // Fire only after the command has read the passphrase and set its TERM handler.
+      panel.testActionTimeout.triggered()
+      check(panel.actionKind === "connect", "the timeout waits for Wi-Fi cleanup")
+      ready = function() { return panel.actionKind === "" }
+    },
+    function() {
+      check(!panel.testWifiAction.running, "the row is released only after the Wi-Fi command exits")
+      check(panel.passwordSsid === "Net30" && panel.passwordText === "retry-test", "the timed-out prompt keeps the passphrase for retry")
       scan([])
     },
     function() {
